@@ -4,82 +4,209 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stickman Animation Studio</title>
+<title>Cinematic Stickman Studio</title>
 <style>
-body{background:#101827;color:white;text-align:center;font-family:Arial;padding:15px}
-textarea{width:95%;height:100px;border-radius:10px;padding:10px;font-size:16px}
-canvas{width:100%;max-width:720px;background:#eaf5ff;border-radius:12px;margin-top:15px}
-button{padding:13px;margin:7px;border:0;border-radius:9px;background:#13a5d8;color:white;font-size:16px}
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center;padding:16px}
+h1{color:#70dcff;font-size:25px}
+p{color:#cbd5e1}
+textarea{width:100%;height:110px;padding:13px;border-radius:12px;font-size:16px}
+canvas{width:100%;max-width:800px;border-radius:14px;margin-top:15px;background:#9bd8f5}
+button{background:#08a6d8;color:white;border:0;padding:13px 17px;margin:6px;border-radius:9px;font-size:15px}
+button:active{opacity:.7}
+.panel{max-width:800px;margin:auto;background:#1d293b;padding:14px;border-radius:15px}
 </style>
 </head>
 <body>
-<h2>🎬 Stickman Animation Studio</h2>
-<p>তোমার গল্প লেখো</p>
-<textarea id="story" placeholder="এখানে গল্প লেখো..."></textarea><br>
-<button onclick="start()">অ্যানিমেশন চালু করো</button>
-<button onclick="stop()">বন্ধ করো</button>
-<button onclick="record()">ভিডিও ডাউনলোড</button>
-<canvas id="c" width="720" height="405"></canvas>
-<p id="status">প্রস্তুত</p>
+
+<h1>🎬 Cinematic Stickman Studio</h1>
+<p>তোমার গল্প লেখো এবং অ্যানিমেশন দেখো</p>
+
+<div class="panel">
+<textarea id="story" placeholder="এখানে তোমার গল্প লেখো..."></textarea>
+<br>
+<button onclick="play()">▶ অ্যানিমেশন চালু</button>
+<button onclick="pause()">⏸ থামাও</button>
+<button onclick="reset()">↻ আবার শুরু</button>
+<button onclick="download()">ভিডিও ডাউনলোড</button>
+<br>
+<canvas id="screen" width="800" height="450"></canvas>
+<p id="status">তোমার গল্পের অপেক্ষায়...</p>
+</div>
+
 <script>
-const c=document.getElementById("c"),x=c.getContext("2d");
-let t=0,playing=false,rec=null,parts=[],timer=null;
-function line(a,b,d,e){
- x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke();
+const c=document.getElementById("screen");
+const ctx=c.getContext("2d");
+let frame=0,playing=false,timer=null,recorder=null,chunks=[];
+
+function background(){
+let sky=ctx.createLinearGradient(0,0,0,450);
+sky.addColorStop(0,"#66b9e9");
+sky.addColorStop(1,"#e7edc8");
+ctx.fillStyle=sky;ctx.fillRect(0,0,800,450);
+
+// Sun
+ctx.fillStyle="#ffe28a";
+ctx.beginPath();ctx.arc(680,85,42,0,Math.PI*2);ctx.fill();
+
+// Clouds
+function cloud(x,y){
+ctx.fillStyle="rgba(255,255,255,.85)";
+ctx.beginPath();
+ctx.arc(x,y,22,0,Math.PI*2);
+ctx.arc(x+28,y-12,28,0,Math.PI*2);
+ctx.arc(x+60,y,23,0,Math.PI*2);
+ctx.fill();
 }
+cloud(100+(frame*.2)%900-100,90);
+cloud(400+(frame*.1)%900-100,140);
+
+// distant hills
+ctx.fillStyle="#91bc80";
+ctx.beginPath();ctx.moveTo(0,310);
+ctx.quadraticCurveTo(180,180,350,310);
+ctx.quadraticCurveTo(560,200,800,300);
+ctx.lineTo(800,450);ctx.lineTo(0,450);ctx.fill();
+
+// Ground
+ctx.fillStyle="#679b56";
+ctx.fillRect(0,345,800,105);
+
+// House
+ctx.fillStyle="#e5bd86";
+ctx.fillRect(570,245,145,100);
+ctx.fillStyle="#a44f38";
+ctx.beginPath();ctx.moveTo(550,245);ctx.lineTo(640,170);
+ctx.lineTo(735,245);ctx.fill();
+ctx.fillStyle="#65402e";
+ctx.fillRect(625,285,38,60);
+ctx.fillStyle="#a9d8ed";
+ctx.fillRect(585,265,25,28);
+
+// Tree
+ctx.fillStyle="#71452d";
+ctx.fillRect(90,240,24,110);
+ctx.fillStyle="#367d48";
+ctx.beginPath();ctx.arc(102,220,60,0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.arc(65,245,37,0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.arc(140,245,37,0,Math.PI*2);ctx.fill();
+}
+
+function stickman(px){
+let swing=Math.sin(frame*.13)*27;
+let bounce=Math.abs(Math.sin(frame*.13))*5;
+let y=0;
+ctx.save();
+ctx.translate(px,0);
+ctx.translate(0,bounce);
+ctx.lineCap="round";
+ctx.strokeStyle="#20232b";
+ctx.lineWidth=9;
+
+// Head
+ctx.beginPath();ctx.arc(0,150,27,0,Math.PI*2);ctx.stroke();
+
+// Eyes and smile
+ctx.fillStyle="#20232b";
+ctx.beginPath();ctx.arc(-9,145,3,0,Math.PI*2);ctx.arc(9,145,3,0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.arc(0,151,12,.2,Math.PI-.2);ctx.lineWidth=2;ctx.stroke();
+
+// Body
+ctx.lineWidth=10;
+ctx.beginPath();ctx.moveTo(0,178);ctx.lineTo(0,270);ctx.stroke();
+
+// Arms
+ctx.lineWidth=8;
+ctx.beginPath();
+ctx.moveTo(0,195);
+ctx.lineTo(-35+swing,225);
+ctx.lineTo(-47+swing,258);
+ctx.moveTo(0,195);
+ctx.lineTo(35-swing,225);
+ctx.lineTo(47-swing,258);
+ctx.stroke();
+
+// Legs
+ctx.beginPath();
+ctx.moveTo(0,270);
+ctx.lineTo(-30-swing,310);
+ctx.lineTo(-42-swing,340);
+ctx.moveTo(0,270);
+ctx.lineTo(30+swing,310);
+ctx.lineTo(42+swing,340);
+ctx.stroke();
+
+ctx.restore();
+}
+
+function caption(){
+let story=document.getElementById("story").value.trim();
+if(!story)story="একটি সুন্দর গল্প শুরু হতে যাচ্ছে...";
+let words=story.split(/\s+/);
+let index=Math.floor(frame/90);
+let start=(index*8)%words.length;
+let line=words.slice(start,start+8).join(" ");
+ctx.fillStyle="rgba(0,0,0,.65)";
+ctx.fillRect(30,375,740,55);
+ctx.fillStyle="white";
+ctx.font="22px Arial";
+ctx.textAlign="center";
+ctx.fillText(line,400,410);
+ctx.textAlign="left";
+}
+
 function draw(){
- x.fillStyle="#eaf5ff";x.fillRect(0,0,720,405);
- x.fillStyle="#88c878";x.fillRect(0,345,720,60);
- let phase=t*.13, px=160+(t%350)*.5, swing=Math.sin(phase)*24;
- let hip=250, shoulder=165, head=125;
- x.strokeStyle="#202a36";x.lineWidth=9;x.lineCap="round";
- // head
- x.beginPath();x.arc(px,head,25,0,Math.PI*2);x.stroke();
- // body
- line(px,150,px,hip);
- // moving arms
- line(px,shoulder,px-35-swing,210);
- line(px-35-swing,210,px-48-swing,245);
- line(px,shoulder,px+35+swing,210);
- line(px+35+swing,210,px+48+swing,245);
- // moving legs
- line(px,hip,px-28+swing,295);
- line(px-28+swing,295,px-45+swing,335);
- line(px,hip,px+28-swing,295);
- line(px+28-swing,295,px+45-swing,335);
- x.fillStyle="#17202a";x.font="22px Arial";
- x.fillText("Stickman Story",25,35);
- let words=document.getElementById("story").value.trim().split(/\s+/);
- let sentence=words.length?words.slice((Math.floor(t/100)*7)%words.length).join(" "):"তোমার গল্প এখানে দেখা যাবে";
- x.font="18px Arial";x.fillText(sentence.slice(0,65),25,385);
- t++;
+background();
+let px=250+Math.sin(frame*.02)*100;
+stickman(px);
+caption();
+frame++;
 }
-function start(){
- if(timer)clearInterval(timer);
- playing=true;timer=setInterval(draw,40);
- document.getElementById("status").innerText="অ্যানিমেশন চলছে";
+
+function play(){
+if(timer)clearInterval(timer);
+playing=true;
+timer=setInterval(draw,40);
+document.getElementById("status").innerText="অ্যানিমেশন চলছে...";
 }
-function stop(){
- playing=false;if(timer)clearInterval(timer);
- document.getElementById("status").innerText="বন্ধ";
+function pause(){
+if(timer)clearInterval(timer);
+playing=false;
+document.getElementById("status").innerText="অ্যানিমেশন থামানো হয়েছে";
 }
-function record(){
- if(!c.captureStream||!window.MediaRecorder){alert("এই ব্রাউজারে রেকর্ডিং সুবিধা নেই");return;}
- stop();t=0;parts=[];
- let stream=c.captureStream(25);
- try{rec=new MediaRecorder(stream,{mimeType:"video/webm"});}
- catch(e){rec=new MediaRecorder(stream);}
- rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
- rec.onstop=()=>{
- let blob=new Blob(parts,{type:"video/webm"});
- let url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="stickman-animation.webm";a.click();
- URL.revokeObjectURL(url);
- document.getElementById("status").innerText="ভিডিও ডাউনলোড হয়েছে";
- };
- rec.start();timer=setInterval(draw,40);
- document.getElementById("status").innerText="ভিডিও রেকর্ড হচ্ছে";
- setTimeout(()=>{stop();rec.stop();stream.getTracks().forEach(s=>s.stop());},10000);
+function reset(){
+pause();frame=0;draw();
+document.getElementById("status").innerText="আবার শুরু হয়েছে";
+}
+
+function download(){
+if(!c.captureStream||!window.MediaRecorder){
+alert("তোমার ব্রাউজারে ভিডিও রেকর্ডিং সমর্থিত নয়।");
+return;
+}
+pause();
+frame=0;chunks=[];
+let stream=c.captureStream(25);
+try{recorder=new MediaRecorder(stream,{mimeType:"video/webm"});}
+catch(e){recorder=new MediaRecorder(stream);}
+recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+recorder.onstop=()=>{
+let blob=new Blob(chunks,{type:"video/webm"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;a.download="cinematic-stickman.webm";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+document.getElementById("status").innerText="ভিডিও ডাউনলোড সম্পন্ন";
+};
+recorder.start();
+play();
+document.getElementById("status").innerText="১০ সেকেন্ডের ভিডিও রেকর্ড হচ্ছে...";
+setTimeout(()=>{
+pause();
+if(recorder&&recorder.state!=="inactive")recorder.stop();
+stream.getTracks().forEach(track=>track.stop());
+},10000);
 }
 draw();
 </script>
