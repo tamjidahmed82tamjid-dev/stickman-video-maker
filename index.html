@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stickman Video Maker</title>
+<style>
+body{margin:0;background:#101827;color:white;font-family:Arial;text-align:center;padding:20px}
+h2{color:#60d5ff}
+textarea{width:95%;height:110px;padding:10px;border-radius:10px;font-size:16px}
+button{padding:13px 20px;margin:8px;border:0;border-radius:8px;background:#16a5dc;color:white;font-size:16px}
+canvas{width:100%;max-width:500px;background:#fff;border-radius:10px;margin-top:15px}
+</style>
+</head>
+<body>
+<h2>🎬 Stickman Video Maker</h2>
+<p>তোমার গল্প এখানে লেখো:</p>
+<textarea id="story" placeholder="এখানে তোমার গল্প লেখো..."></textarea>
+<br>
+<button onclick="startVideo()">ভিডিও তৈরি করো</button>
+<button onclick="downloadVideo()">ভিডিও ডাউনলোড</button>
+<br>
+<canvas id="screen" width="720" height="405"></canvas>
+<p id="status">তোমার গল্পের অপেক্ষায়...</p>
+
+<script>
+const canvas=document.getElementById("screen");
+const ctx=canvas.getContext("2d");
+let frame=0, timer=null, recorder=null, chunks=[];
+
+function draw(){
+ ctx.fillStyle="#e8f5ff";
+ ctx.fillRect(0,0,720,405);
+ ctx.fillStyle="#8acb79";
+ ctx.fillRect(0,330,720,75);
+
+ let x=100+(frame%400);
+ let y=245;
+ ctx.strokeStyle="#222";
+ ctx.lineWidth=8;
+ ctx.lineCap="round";
+
+ ctx.beginPath();
+ ctx.arc(x,y-65,24,0,Math.PI*2);
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.moveTo(x,y-40);
+ ctx.lineTo(x,y+35);
+ ctx.moveTo(x,y-20);
+ ctx.lineTo(x-35,y+5);
+ ctx.moveTo(x,y-20);
+ ctx.lineTo(x+35,y+5);
+ ctx.moveTo(x,y+35);
+ ctx.lineTo(x-25,y+75);
+ ctx.moveTo(x,y+35);
+ ctx.lineTo(x+25,y+75);
+ ctx.stroke();
+
+ ctx.fillStyle="#111";
+ ctx.font="22px Arial";
+ ctx.fillText("আমার Stickman গল্প",25,35);
+
+ let lines=(document.getElementById("story").value||"তোমার গল্প এখানে দেখা যাবে।").match(/.{1,45}/g)||[];
+ ctx.font="20px Arial";
+ ctx.fillStyle="#111";
+ ctx.fillText(lines[Math.floor(frame/100)%lines.length],25,380);
+ frame++;
+}
+
+function startVideo(){
+ if(timer) clearInterval(timer);
+ frame=0;
+ draw();
+ timer=setInterval(draw,50);
+ document.getElementById("status").innerText="ভিডিও চলছে...";
+}
+
+function downloadVideo(){
+ if(!canvas.captureStream || !window.MediaRecorder){
+  alert("এই ব্রাউজারে ভিডিও রেকর্ড সুবিধা পাওয়া যাচ্ছে না।");
+  return;
+ }
+ if(timer) clearInterval(timer);
+ frame=0;
+ chunks=[];
+ draw();
+ let stream=canvas.captureStream(20);
+ try{
+  recorder=new MediaRecorder(stream,{mimeType:"video/webm"});
+ }catch(e){
+  recorder=new MediaRecorder(stream);
+ }
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{
+  let blob=new Blob(chunks,{type:"video/webm"});
+  let url=URL.createObjectURL(blob);
+  let a=document.createElement("a");
+  a.href=url;
+  a.download="stickman-video.webm";
+  a.click();
+  URL.revokeObjectURL(url);
+  document.getElementById("status").innerText="ভিডিও ডাউনলোড হয়েছে!";
+ };
+ recorder.start();
+ timer=setInterval(draw,50);
+ setTimeout(()=>{
+  clearInterval(timer);
+  recorder.stop();
+  stream.getTracks().forEach(t=>t.stop());
+ },10000);
+ document.getElementById("status").innerText="১০ সেকেন্ডের ভিডিও তৈরি হচ্ছে...";
+}
+draw();
+</script>
+</body>
+</html>
